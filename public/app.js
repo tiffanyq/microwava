@@ -33,7 +33,8 @@ const state = {
   openComments: new Set(),
   newId: null,
   session: null,
-  pollTimer: null,
+  retryTimer: null,
+  retries: 0,
 };
 
 // ---------- tiny helpers ----------
@@ -197,7 +198,7 @@ function confirmLogout() {
 }
 
 function renderOnboarding() {
-  stopPolling();
+  stopRetry();
   app.innerHTML = '';
   app.append(h(`<section class="screen onboard">
     <div class="hero">
@@ -282,6 +283,7 @@ function renderFeed() {
       <button class="me" id="switchUser" title="Switch microwaver">${avatar(state.name, 'xs')}<span>${esc(state.name)}</span></button>
     </div>
     <div class="scroll feed" id="feedScroll">
+      <div class="ptr" id="ptr" aria-hidden="true"><span></span></div>
       <div id="feedList">${feedListHTML()}</div>
     </div>
     <nav class="dock"><button id="startBtn"><span class="rec"></span>Start</button></nav>
@@ -292,11 +294,11 @@ function renderFeed() {
   list.addEventListener('click', onFeedClick);
   list.addEventListener('submit', onCommentSubmit);
   enableCommentSwipe(list);
+  enablePullToRefresh(document.getElementById('feedScroll'));
   if (state.newId) {
     setTimeout(() => { state.newId = null; }, 1500);
   }
   loadFeed();
-  startPolling();
 }
 
 function refreshFeedList() {
@@ -307,23 +309,32 @@ function refreshFeedList() {
   list.innerHTML = feedListHTML();
 }
 
-async function loadFeed() {
+// Landing on the feed loads it. If the server can't be reached, try again every 6 seconds,
+// up to MAX_RETRIES times; after that, wait until the feed is landed on again.
+const MAX_RETRIES = 5;
+async function loadFeed(isRetry = false) {
+  if (!isRetry) state.retries = 0;
   try {
     const data = await api('/api/activities');
+    state.retries = 0;
     if (JSON.stringify(data) !== JSON.stringify(state.activities)) {
       state.activities = data;
       refreshFeedList();
     }
   } catch {
-    // The feed retries every 6 seconds; only say so at most every 15.
+    // Only say so at most every 15 seconds.
     if (Date.now() - (state.lastOfflineToast || 0) >= 15000) {
       state.lastOfflineToast = Date.now();
       toast('Microwave lost connection. Retrying...', 5.2);
     }
+    stopRetry();
+    if (state.retries < MAX_RETRIES) {
+      state.retries++;
+      state.retryTimer = setTimeout(() => loadFeed(true), 6000);
+    }
   }
 }
-function startPolling() { stopPolling(); state.pollTimer = setInterval(loadFeed, 6000); }
-function stopPolling() { clearInterval(state.pollTimer); state.pollTimer = null; }
+function stopRetry() { clearTimeout(state.retryTimer); state.retryTimer = null; }
 
 function replaceActivity(updated) {
   const i = state.activities.findIndex((x) => x.id === updated.id);
@@ -380,6 +391,58 @@ async function reallyDeleteComment(btn) {
     btn.disabled = false;
     toast("Couldn't delete comment. Please try again.");
   }
+}
+
+// On touch screens, pull the feed down from the top and let go to load it again.
+const PULL_TRIGGER = 64;
+function enablePullToRefresh(scroller) {
+  const ptr = scroller.querySelector('#ptr');
+  const list = scroller.querySelector('#feedList');
+  let start = null;
+  let pull = 0;
+  let busy = false;
+  const show = (y, animate) => {
+    for (const el of [ptr, list]) {
+      el.style.transition = animate ? 'transform .25s var(--ease)' : 'none';
+      el.style.transform = y ? `translateY(${y}px)` : '';
+    }
+    ptr.style.opacity = Math.min(1, y / PULL_TRIGGER);
+    ptr.firstElementChild.style.transform = `rotate(${y * 4}deg)`;
+  };
+  scroller.addEventListener('touchstart', (e) => {
+    if (busy || scroller.scrollTop > 0 || e.touches.length > 1) return;
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY, dir: null };
+    pull = 0;
+  }, { passive: true });
+  scroller.addEventListener('touchmove', (e) => {
+    if (!start) return;
+    const dx = e.touches[0].clientX - start.x;
+    const dy = e.touches[0].clientY - start.y;
+    if (!start.dir) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      start.dir = dy > 0 && Math.abs(dy) > Math.abs(dx) && scroller.scrollTop <= 0 ? 'down' : 'other';
+    }
+    if (start.dir !== 'down') return;
+    e.preventDefault();
+    pull = Math.min(110, dy * 0.5); // pulls get harder the further they go
+    show(pull, false);
+  }, { passive: false });
+  const end = async () => {
+    if (!start) return;
+    const pulled = start.dir === 'down' && pull >= PULL_TRIGGER;
+    start = null;
+    if (!pulled) return show(0, true);
+    busy = true;
+    show(48, true);
+    ptr.classList.add('spinning');
+    // Keep the spinner up for at least half a second so it doesn't just flash.
+    await Promise.all([loadFeed(), new Promise((r) => setTimeout(r, 500))]);
+    ptr.classList.remove('spinning');
+    show(0, true);
+    busy = false;
+  };
+  scroller.addEventListener('touchend', end);
+  scroller.addEventListener('touchcancel', end);
 }
 
 // On touch screens, swipe one of your own comments left to reveal its Delete button.
@@ -445,7 +508,7 @@ async function onCommentSubmit(e) {
 
 // ---------- screen 3: start ----------
 function renderStart() {
-  stopPolling();
+  stopRetry();
   const food = FOOD_EMOJIS[Math.floor(Math.random() * FOOD_EMOJIS.length)];
   app.innerHTML = '';
   app.append(h(`<section class="screen">
@@ -527,7 +590,7 @@ function stopSession() {
 }
 
 function renderGame(food) {
-  stopPolling();
+  stopRetry();
   stopSession();
   // Unlock Web Audio on this tap so the end beep can play later.
   try { sound.ctx = sound.ctx || new (window.AudioContext || window.webkitAudioContext)(); sound.ctx.resume(); } catch {}

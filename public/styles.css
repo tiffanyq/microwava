@@ -124,6 +124,12 @@ textarea.field { resize: none; min-height: 96px; font-size: 16px; line-height: 2
 .feed-top .logo { font-size: 24px; }
 .me { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .feed { padding-bottom: 110px; }
+/* Pull to refresh (touch screens): the spinner waits just above the feed */
+.feed { position: relative; }
+.ptr { position: absolute; left: 0; right: 0; top: -40px; height: 40px; display: grid; place-items: center; opacity: 0; pointer-events: none; }
+.ptr span { width: 24px; height: 24px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--orange); }
+.ptr.spinning span { animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .card { background: var(--card); margin-bottom: 10px; padding: 16px 0 6px; }
 .card.new { animation: newCard .5s var(--ease); }
