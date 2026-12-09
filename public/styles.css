@@ -24,6 +24,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* No double-tap zoom: quick taps in the game should just be taps */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 body {
   font-family: Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   color: var(--ink);
@@ -67,6 +69,9 @@ a, button, [role="button"], input, select, textarea { transition: color .15s var
 #app { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; }
 
 @media (max-width: 760px) {
+  /* The app fills the screen and scrolls inside itself, so the page never moves:
+     no pull-to-refresh, no rubber-banding the whole app around. */
+  html, body { overflow: hidden; overscroll-behavior: none; }
   .desk { padding: 0; display: block; }
   .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
   .status-bar { display: none; }
@@ -89,8 +94,14 @@ a, button, [role="button"], input, select, textarea { transition: color .15s var
 .btn.small { padding: 8px 14px; min-height: 44px; font-size: 14px; width: auto; }
 .field { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 13px 14px; background: #fff; font-size: 16px; outline: none; }
 .field:focus { border-color: var(--ink); }
-textarea.field { resize: none; min-height: 96px; font-size: 15px; line-height: 24px; letter-spacing: .033em; }
+textarea.field { resize: none; min-height: 96px; font-size: 16px; line-height: 24px; letter-spacing: .033em; }
 .muted { color: var(--muted); }
+/* Log-out check */
+.dialog-bg { position: absolute; inset: 0; z-index: 45; background: rgba(0,0,0,.35); display: grid; place-items: center; padding: 24px; animation: fadeIn .15s var(--ease); }
+.dialog { width: 100%; max-width: 320px; background: var(--card); border-radius: var(--radius); padding: 24px 20px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-2); }
+.dialog h3 { margin: 0 0 10px; font-size: 18px; font-weight: 600; text-align: center; }
+.dialog h3:has(+ p) { margin-bottom: 0; }
+.dialog p { margin: 0 0 10px; font-size: 15px; line-height: 22px; color: var(--ink-2); text-align: center; }
 .toast { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--action); color: #fff; padding: 10px 16px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; z-index: 50; box-shadow: var(--shadow-2); animation: toast 2.6s var(--ease) forwards; white-space: nowrap; }
 @keyframes toast { 0% { opacity: 0; } 10%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -105,9 +116,7 @@ textarea.field { resize: none; min-height: 96px; font-size: 15px; line-height: 2
 /* ---------- microwave illustration (microwave.svg) ---------- */
 .mw { display: block; width: 100%; max-width: 300px; height: auto; overflow: visible; }
 .mw-display { font-family: VT323, monospace; font-size: 8.5px; fill: #60ff60; letter-spacing: .3px; }
-.mw-food { font-size: 13px; transform-box: fill-box; transform-origin: center; }
-.mw.on .mw-food { animation: spin 3s linear infinite; }
-@keyframes spin { 0% { transform: scaleX(1); } 25% { transform: scaleX(.2); } 50% { transform: scaleX(-1); } 75% { transform: scaleX(-.2); } 100% { transform: scaleX(1); } }
+.mw-food { font-size: 13px; }
 .mw.mini { max-width: 150px; }
 
 /* ---------- feed ---------- */
@@ -120,6 +129,8 @@ textarea.field { resize: none; min-height: 96px; font-size: 15px; line-height: 2
 .card.new { animation: newCard .5s var(--ease); }
 @keyframes newCard { 0% { background: var(--surface); } 100% { background: var(--card); } }
 .card-head { display: flex; gap: 10px; align-items: center; padding: 0 16px; }
+.post-del { margin: -10px -10px 0 auto; align-self: flex-start; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); border-radius: 50%; }
+.post-del:hover { color: var(--ink); }
 .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 16px; flex: 0 0 auto; }
 .avatar.sm { width: 24px; height: 24px; font-size: 11px; border-radius: 50%; border: 2px solid #fff; margin-left: -7px; }
 .avatar.sm:first-child { margin-left: 0; }
@@ -129,8 +140,10 @@ textarea.field { resize: none; min-height: 96px; font-size: 15px; line-height: 2
 .card h2 { font-size: 20px; font-weight: 600; line-height: 1.2; margin: 14px 16px 4px; }
 .note { margin: 0 16px 10px; font-size: 15px; line-height: 24px; letter-spacing: .033em; color: var(--ink-2); white-space: pre-wrap; word-wrap: break-word; }
 .feel { display: inline-block; margin: 0 16px 10px; font-size: 12px; line-height: 18px; font-weight: 600; background: var(--surface); padding: 3px 10px; border-radius: 9999px; color: var(--ink-2); }
-.stats { display: flex; gap: 18px; padding: 4px 16px 12px; }
-.stat .k { font-size: 12px; line-height: 18px; color: var(--muted); white-space: nowrap; }
+.stats { display: flex; align-items: flex-end; gap: 16px; padding: 4px 16px 12px; }
+.stat { flex: 0 0 auto; }
+/* Long stat names wrap onto a second line instead of pushing the row off the card */
+.stat .k { font-size: 12px; line-height: 16px; color: var(--muted); max-width: 96px; }
 .stat .v { font-size: 20px; font-weight: 600; }
 .map { display: block; width: 100%; aspect-ratio: 1.45; background: var(--map); }
 .social { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px 4px; font-size: 14px; color: var(--muted); }
@@ -142,17 +155,35 @@ textarea.field { resize: none; min-height: 96px; font-size: 15px; line-height: 2
 .actions button { padding: 8px 24px; min-height: 44px; border-radius: var(--radius-md); display: flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .actions button:hover { background: var(--surface); }
 .actions svg { width: 22px; height: 22px; }
-.actions button.on { color: var(--orange); }
+.actions button.on { color: var(--orange); cursor: default; }
+.actions button.on:hover { background: none; }
 .actions button.on svg { fill: var(--orange); }
 .actions button.pop svg { animation: pop .4s ease; }
 @keyframes pop { 50% { transform: scale(1.4) rotate(-10deg); } }
 .comments { padding: 4px 16px 10px; display: flex; flex-direction: column; gap: 10px; }
 .comment { display: flex; gap: 8px; font-size: 14px; line-height: 20px; }
+/* Your own comments can be deleted: swipe left on touch screens, hover with a mouse */
+.comment-row { position: relative; overflow: hidden; touch-action: pan-y; }
+.comment-row.mine { display: flex; align-items: center; min-height: 44px; }
+.comment-row.mine .comment { flex: 1; align-self: stretch; }
+.comment-row .comment { position: relative; z-index: 1; background: var(--card); transition: transform .2s var(--ease); }
+.comment-row.dragging .comment { transition: none; }
+.comment-row.open .comment { transform: translateX(-84px); }
+.comment-del { position: absolute; z-index: 0; right: 0; top: 50%; transform: translateY(-50%); width: 76px; height: 36px; border-radius: 9999px; background: var(--orange); color: #fff; font-size: 14px; font-weight: 600; }
+.comment-del { visibility: hidden; pointer-events: none; transition: visibility 0s .2s; }
+.comment-row.open .comment-del, .comment-row.dragging .comment-del { visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.comment-del:disabled { opacity: .6; }
+@media (hover: hover) and (pointer: fine) {
+  .comment-row.mine .comment { padding-right: 64px; }
+  .comment-row .comment-del { z-index: 2; opacity: 0; visibility: visible; pointer-events: auto; transition: opacity .15s var(--ease);
+    top: 0; transform: none; width: auto; height: auto; padding: 0 0 0 8px; line-height: 20px; border-radius: 0; background: none; color: var(--orange-text); }
+  .comment-row.mine:hover .comment-del, .comment-del:focus-visible { opacity: 1; }
+}
 .comment b { font-weight: 600; margin-right: 4px; }
 .comment-form { display: flex; gap: 8px; }
 .send-btn { color: var(--ink-2); font-weight: 600; font-size: 15px; padding: 0 8px; min-height: 44px; }
 .send-btn:hover { color: var(--ink); }
-.comment-form .field { padding: 9px 12px; font-size: 14px; }
+.comment-form .field { padding: 9px 12px; font-size: 16px; }
 .empty { text-align: center; padding: 40px 30px; color: var(--muted); }
 
 /* bottom toolbar with one lonely button */
@@ -160,6 +191,9 @@ textarea.field { resize: none; min-height: 96px; font-size: 15px; line-height: 2
 .dock button { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--orange-text); padding: 6px 32px; min-height: 48px; border-radius: 9999px; background: var(--surface); }
 .rec { width: 24px; height: 24px; border-radius: 50%; border: 2.5px solid var(--orange); display: grid; place-items: center; }
 .rec::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); }
+/* Out of the way while typing a comment */
+.screen:has(.comment-form .field:focus) .dock { opacity: 0; transform: translateY(20px); pointer-events: none; }
+.dock { transition: opacity .15s var(--ease), transform .15s var(--ease); }
 @media (max-width: 760px) { .dock { bottom: calc(14px + env(safe-area-inset-bottom)); } }
 
 /* ---------- start ---------- */
@@ -171,7 +205,7 @@ textarea.field { resize: none; min-height: 96px; font-size: 15px; line-height: 2
 .tip { font-size: 14px; color: var(--muted); text-align: center; line-height: 20px; padding: 0 10px; }
 
 /* ---------- game ---------- */
-.game { background: var(--bg); }
+.game { background: var(--bg); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .game-hud { display: flex; align-items: center; gap: 14px; padding: 6px 16px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
 .hud-stats { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
 .hud-stats .stat .v { font-size: 24px; font-variant-numeric: tabular-nums; }
@@ -197,13 +231,14 @@ textarea.field { resize: none; min-height: 96px; font-size: 15px; line-height: 2
 .paused { position: absolute; inset: 0; z-index: 10; background: rgba(249, 248, 245, .92); display: grid; place-items: center; text-align: center; }
 .paused h2 { margin: 0 0 16px; font-size: 32px; line-height: 32px; font-weight: 600; }
 .paused .btn { width: 180px; }
-.is-paused .mw.on .mw-food { animation-play-state: paused; }
-.sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,.25); z-index: 40; display: flex; align-items: flex-end; animation: fadeIn .15s; }
-.sheet { width: 100%; background: #fff; border-radius: var(--radius) var(--radius) 0 0; padding: 18px 16px 34px; display: flex; flex-direction: column; gap: 10px; animation: up .3s var(--ease); }
+.sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,.25); z-index: 40; display: flex; align-items: flex-end; animation: fadeIn .15s; transition: opacity .25s ease-out; }
+.sheet-bg.closing { opacity: 0; }
+.sheet { width: 100%; background: #fff; border-radius: var(--radius) var(--radius) 0 0; padding: 18px 16px 34px; display: flex; flex-direction: column; gap: 8px; animation: up .3s var(--ease); touch-action: none; user-select: none; -webkit-user-select: none; }
 @keyframes up { from { transform: translateY(100%); } }
 .sheet h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; text-align: center; }
 .sheet .grabber { width: 40px; height: 4px; border-radius: 9999px; background: var(--line); margin: -6px auto 6px; }
-.sheet-opt { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 48px; border-radius: var(--radius-md); background: var(--surface); font-weight: 600; font-size: 15px; text-align: left; }
+.sheet-opt { display: flex; align-items: center; gap: 12px; padding: 8px 16px; min-height: 46px; border-radius: var(--radius-md); background: var(--surface); font-weight: 600; font-size: 15px; text-align: left; }
+.sheet-opt { position: relative; }
 .sheet-opt:active { background: var(--line); }
 .sheet-opt .em { font-size: 22px; }
 .sheet-opt .n { margin-left: auto; color: var(--orange-text); font-weight: 700; }
@@ -230,7 +265,7 @@ textarea.field { resize: none; min-height: 96px; font-size: 15px; line-height: 2
 .save-body .preview .map { aspect-ratio: 1.7; }
 .save-body h4 { margin: 8px 0 0; font-size: 16px; font-weight: 600; }
 .select-row { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 12px; background: #fff; }
-.select-row select { flex: 1; border: 0; background: transparent; padding: 13px 0; font-size: 15px; outline: none; appearance: none; }
+.select-row select { flex: 1; border: 0; background: transparent; padding: 13px 0; font-size: 16px; outline: none; appearance: none; }
 .select-row::after { content: '⌄'; color: var(--muted); margin-top: -6px; }
 .link { color: var(--ink-2); font-weight: 400; font-size: 14px; line-height: 18px; text-align: center; padding: 6px; min-height: 44px; }
 

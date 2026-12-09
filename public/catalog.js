@@ -12,8 +12,8 @@ export const ACTIONS = {
   bottle:     { label: 'Wash a water bottle',         tag: 'Water bottle', short: 'Bottles washed',     emoji: '🫙' },
   pitcher:    { label: 'Refill the water pitcher',    tag: 'Pitcher',     short: 'Pitcher refills',     emoji: '🚰' },
   fridge:     { label: 'Organize the fridge',         tag: 'Fridge',      short: 'Fridge tidies',       emoji: '🧊' },
-  drawer:     { label: 'Organize a drawer',           tag: 'Drawer',      short: 'Drawers organized',   emoji: '🗄️' },
-  cabinet:    { label: 'Organize a cabinet',          tag: 'Cabinet',     short: 'Cabinets organized',  emoji: '🥫' },
+  drawer:     { label: 'Organize a drawer',           tag: 'Drawer',      short: 'Drawers tidied',   emoji: '🗄️' },
+  cabinet:    { label: 'Organize a cabinet',          tag: 'Cabinet',     short: 'Cabinets tidied',  emoji: '🥫' },
   counter:    { label: 'Wipe the counter',            tag: 'Counter', short: 'Counter wipes',      emoji: '🧽' },
   magnets:    { label: 'Rearrange the fridge magnets', tag: 'Magnets',    short: 'Magnets moved',       emoji: '🧲' },
   plants:     { label: 'Water a plant',               tag: 'Plant', short: 'Plants watered',      emoji: '🪴' },
@@ -25,12 +25,15 @@ export const ACTIONS = {
   dw_bowl:    { label: 'Bowl',              short: 'Bowls put away',      emoji: '🥣', group: 'dishwasher' },
   dw_pot:     { label: 'Pot',               short: 'Pots put away',       emoji: '🍲', group: 'dishwasher' },
   dw_cup:     { label: 'Cup',               short: 'Cups put away',       emoji: '☕️', group: 'dishwasher' },
-  dw_container: { label: 'Storage container', short: 'Containers put away', emoji: '🫙', group: 'dishwasher' },
+  dw_container: { label: 'Storage container', short: 'Containers tidied', emoji: '🫙', group: 'dishwasher' },
   // self
   squats:     { label: 'Squat',             short: 'Squats',              emoji: '🏋️', group: 'self' },
   calf:       { label: 'Calf raise',        short: 'Calf raises',         emoji: '🦵', group: 'self' },
   jump:       { label: 'Jump',              short: 'Jumps',               emoji: '🦘', group: 'self' },
   stretch:    { label: 'Stretch',           short: 'Stretches',           emoji: '🧘', group: 'self' },
+  think:      { label: 'Think',             short: 'Thoughts',            emoji: '🤔', group: 'self' },
+  stare_mw:   { label: 'Stare at microwave', short: 'Stares', emoji: '🫥', group: 'self' },
+  hum:        { label: 'Hum with microwave', short: 'Hums',               emoji: '🎶', group: 'self' },
   // phone
   read_text:  { label: 'Read a text',       short: 'Texts read',          emoji: '👀', group: 'phone' },
   text_back:  { label: 'Text back',         short: 'Texts sent',          emoji: '💬', group: 'phone' },
@@ -48,7 +51,7 @@ export const GROUPS = {
 
 // Action keys from before the list above, and what each became. Used to redraw old posts' maps.
 export const LEGACY_ACTIONS = {
-  dishwasher: 'dw_plate', fridge: 'fridge', trash: 'sweep', water: 'hot_water', open_text: 'read_text',
+  dishwasher: 'dw_plate', fridge: 'fridge', trash: 'sweep', water: 'hot_water', open_text: 'read_text', stare_space: 'stare_mw',
 };
 
 export const FEELINGS = [
@@ -108,9 +111,10 @@ export function computeStats(actionKeys, durationSec) {
 
 // Kitchen "distance": sum of hops between spots, in very scientific kitchen units.
 // ---------- kitchen layouts ----------
-// Ten hand-made kitchens. Each player is given one at random on their device, kept for as
+// Ten hand-made kitchens, each of which can be turned to face any of the four walls and
+// mirrored, so 80 in all. Each player is given one at random on their device, kept for as
 // long as they keep the same name (see `profile` in app.js), and saved with every post. Positions are on a 100 x 100
-// floor plan. Fixtures are drawn under the spots:
+// floor plan, drawn here with the sink wall at the top. Fixtures are drawn under the spots:
 //   ['box', x, y, w, h] counter or cupboard   ['sink', ...] sink   ['plant', ...] plant corner
 //   ['table', cx, cy, r] round table
 const KITCHENS = [
@@ -155,10 +159,10 @@ const KITCHENS = [
     microwave: [12, 11],
     spots: { hands: [31, 11], soap: [50, 11], hot_water: [69, 11], rack: [88, 11],
       cabinet: [12, 30], drawer: [12, 47], counter: [12, 64], towel: [31, 30],
-      dishwasher: [88, 28], bottle: [88, 44], fridge: [88, 60], magnets: [88, 76],
-      phone: [50, 44], pitcher: [50, 62], plants: [12, 88], self: [30, 82], sweep: [50, 90], lights: [70, 92] },
+      dishwasher: [88, 31], bottle: [88, 51], fridge: [88, 71], magnets: [88, 90],
+      phone: [50, 44], pitcher: [50, 62], plants: [12, 88], self: [30, 82], sweep: [48, 90], lights: [68, 90] },
     fixtures: [['box', 4, 4, 92, 14], ['sink', 22, 6, 37, 10], ['box', 4, 22, 16, 50], ['box', 24, 24, 14, 12],
-      ['box', 80, 20, 16, 32], ['box', 80, 54, 16, 30], ['table', 50, 53, 13], ['plant', 4, 80, 18, 16]],
+      ['box', 80, 20, 16, 32], ['box', 80, 54, 16, 40], ['table', 50, 53, 13], ['plant', 4, 80, 18, 16]],
   },
   { // 6. L-shape with a peninsula, table in the corner
     microwave: [69, 11],
@@ -216,22 +220,42 @@ function nameHash(text) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-export const KITCHEN_COUNT = KITCHENS.length;
-export const randomLayout = () => Math.floor(Math.random() * KITCHENS.length);
-export const isLayout = (n) => Number.isInteger(n) && n >= 0 && n < KITCHENS.length;
+// Layout number = design + 10 x turn. Turns 0-3 rotate a quarter turn clockwise each time;
+// 4-7 mirror left to right first. 0-9 are the designs as drawn, so older posts look the same.
+const TURNS = 8;
+export const KITCHEN_DESIGNS = KITCHENS.length;
+export const KITCHEN_COUNT = KITCHENS.length * TURNS;
+export const randomLayout = () => Math.floor(Math.random() * KITCHEN_COUNT);
+export const isLayout = (n) => Number.isInteger(n) && n >= 0 && n < KITCHEN_COUNT;
+
+function turnPoint([x, y], turn) {
+  if (turn >= 4) x = 100 - x;
+  for (let i = 0; i < turn % 4; i++) [x, y] = [100 - y, x];
+  return [x, y];
+}
+
+function turnFixture([kind, ...n], turn) {
+  if (kind === 'table') return [kind, ...turnPoint([n[0], n[1]], turn), n[2]];
+  const [x, y, w, h] = n;
+  const [ax, ay] = turnPoint([x, y], turn);
+  const [bx, by] = turnPoint([x + w, y + h], turn);
+  return [kind, Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)];
+}
 
 // Posts from before layouts were saved with them got one picked from the poster's name.
-export const legacyLayoutFor = (name) => nameHash(name) % KITCHENS.length;
+export const legacyLayoutFor = (name) => nameHash(name) % KITCHENS.length; // as drawn, unturned
 
-// Kitchen number `index` (0-9), with its spots as { x, y }.
+// Kitchen number `index` (0-79), with its spots as { x, y }.
 export function kitchenAt(index) {
-  const k = KITCHENS[isLayout(index) ? index : 0];
-  const pt = ([x, y]) => ({ x, y });
+  const n = isLayout(index) ? index : 0;
+  const k = KITCHENS[n % KITCHENS.length];
+  const turn = Math.floor(n / KITCHENS.length);
+  const pt = (p) => { const [x, y] = turnPoint(p, turn); return { x, y }; };
   return {
-    index,
+    index: n,
     microwave: pt(k.microwave),
     spots: Object.fromEntries(Object.entries(k.spots).map(([key, p]) => [key, pt(p)])),
-    fixtures: k.fixtures,
+    fixtures: k.fixtures.map((f) => turnFixture(f, turn)),
   };
 }
 

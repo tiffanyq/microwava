@@ -55,18 +55,33 @@ function buildActivity(input) {
   };
 }
 
+// Each device has a private key (sent as X-Microwava-Key) that it stores on the activities and
+// comments it posts. Only that key can delete them. Keys are never sent back: an activity or
+// comment just says whether it is `mine` for whoever is asking.
+const keyOf = (req) => clean(req.get('X-Microwava-Key'), 80);
+function view({ ownerKey, ...a }, key) {
+  return {
+    ...a,
+    mine: Boolean(key && ownerKey === key),
+    comments: a.comments.map(({ ownerKey: k, ...c }) => ({ ...c, mine: Boolean(key && k === key) })),
+  };
+}
+
 app.get('/api/activities', (req, res) => {
+  const key = keyOf(req);
   const list = [...db.data.activities].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  res.json(list);
+  res.json(list.map((a) => view(a, key)));
 });
 
 app.post('/api/activities', async (req, res) => {
   const body = req.body || {};
   if (!clean(body.name, 40)) return res.status(400).json({ error: 'Name is required' });
   const activity = buildActivity({ ...body, id: undefined, createdAt: undefined, kudos: [], comments: [] });
+  const ownerKey = keyOf(req);
+  if (ownerKey) activity.ownerKey = ownerKey;
   db.data.activities.push(activity);
   await db.write();
-  res.status(201).json(activity);
+  res.status(201).json(view(activity, keyOf(req)));
 });
 
 function find(req, res) {
@@ -75,16 +90,27 @@ function find(req, res) {
   return a;
 }
 
+app.delete('/api/activities/:id', async (req, res) => {
+  const a = find(req, res);
+  if (!a) return;
+  const key = keyOf(req);
+  if (!key || a.ownerKey !== key) return res.status(403).json({ error: 'Not your activity' });
+  db.data.activities.splice(db.data.activities.indexOf(a), 1);
+  await db.write();
+  res.json({ ok: true });
+});
+
 app.post('/api/activities/:id/kudos', async (req, res) => {
   const a = find(req, res);
   if (!a) return;
   const name = clean(req.body?.name, 40);
   if (!name) return res.status(400).json({ error: 'Name is required' });
-  const i = a.kudos.findIndex((k) => k.toLowerCase() === name.toLowerCase());
-  if (i >= 0) a.kudos.splice(i, 1);
-  else a.kudos.push(name);
-  await db.write();
-  res.json(a);
+  // Kudos can be given once and never taken back.
+  if (!a.kudos.some((k) => k.toLowerCase() === name.toLowerCase())) {
+    a.kudos.push(name);
+    await db.write();
+  }
+  res.json(view(a, keyOf(req)));
 });
 
 app.post('/api/activities/:id/comments', async (req, res) => {
@@ -93,9 +119,22 @@ app.post('/api/activities/:id/comments', async (req, res) => {
   const name = clean(req.body?.name, 40);
   const text = cleanNote(req.body?.text, 280);
   if (!name || !text) return res.status(400).json({ error: 'Name and text are required' });
-  a.comments.push({ id: randomUUID(), name, text, createdAt: new Date().toISOString() });
+  const ownerKey = keyOf(req);
+  a.comments.push({ id: randomUUID(), name, text, createdAt: new Date().toISOString(), ...(ownerKey && { ownerKey }) });
   await db.write();
-  res.status(201).json(a);
+  res.status(201).json(view(a, ownerKey));
+});
+
+app.delete('/api/activities/:id/comments/:commentId', async (req, res) => {
+  const a = find(req, res);
+  if (!a) return;
+  const key = keyOf(req);
+  const i = a.comments.findIndex((c) => c.id === req.params.commentId);
+  if (i < 0) return res.status(404).json({ error: 'Not found' });
+  if (!key || a.comments[i].ownerKey !== key) return res.status(403).json({ error: 'Not your comment' });
+  a.comments.splice(i, 1);
+  await db.write();
+  res.json(view(a, key));
 });
 
 if (db.data.activities.length === 0) {

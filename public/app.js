@@ -1,19 +1,27 @@
-import { ACTIONS, GROUPS, FEELINGS, FOODS, kitchenAt, randomLayout, isLayout, randomWattage, WATTAGES, spotFor, titleFor, formatTime, computeStats, pathFor, stepsFor, placeFor } from './catalog.js';
+import { ACTIONS, GROUPS, FEELINGS, FOODS, kitchenAt, randomLayout, isLayout, KITCHEN_DESIGNS, randomWattage, WATTAGES, spotFor, titleFor, formatTime, computeStats, pathFor, stepsFor, placeFor } from './catalog.js';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
 const DEFAULT_SECONDS = Math.min(Math.max(Number(params.get('seconds')) || 60, 3), 180);
 const FOOD_EMOJIS = Object.keys(FOODS);
 
-// This device's player: a kitchen layout and microwave wattage picked at random, kept until
-// they pair the microwave under a different name. Someone else using the same name on
-// another device gets their own.
+// This device's player: a kitchen layout and microwave wattage picked at random, and a private
+// key that lets them delete their own comments. All kept until they log out or pair the
+// microwave under a different name. Someone else using the same name on another device gets
+// their own.
+const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`.replace('.', ''));
 function profile() {
   let p = null;
   try { p = JSON.parse(localStorage.getItem('microwava:profile')); } catch {}
   const sameName = p && p.name.toLowerCase() === state.name.toLowerCase();
   if (!sameName || !isLayout(p.layout) || !WATTAGES.includes(p.watts)) {
-    p = { name: state.name, layout: randomLayout(), watts: randomWattage() };
+    p = { name: state.name, layout: randomLayout(), watts: randomWattage(), key: newKey(), turned: true };
+    localStorage.setItem('microwava:profile', JSON.stringify(p));
+  } else if (!p.key || !p.turned) {
+    p.key ||= newKey();
+    // Kitchens from before layouts could be turned: same design, now facing a random wall.
+    if (!p.turned) p.layout = (p.layout % KITCHEN_DESIGNS) + KITCHEN_DESIGNS * Math.floor(Math.random() * 8);
+    p.turned = true;
     localStorage.setItem('microwava:profile', JSON.stringify(p));
   }
   return p;
@@ -68,8 +76,10 @@ function toast(msg, seconds = 2.6) {
   app.appendChild(t);
   setTimeout(() => t.remove(), seconds * 1000 + 100);
 }
-async function api(path, body) {
-  const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+async function api(path, body, method = body ? 'POST' : 'GET') {
+  const headers = { 'Content-Type': 'application/json' };
+  if (state.name) headers['X-Microwava-Key'] = profile().key;
+  const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
   return res.json();
 }
@@ -114,7 +124,10 @@ function microwave({ time = '1:00', on = false, mini = false, food = '🍲' } = 
     <circle fill="#60ff60" stroke="#000" stroke-width=".3" cx="87.57" cy="50.25" r="1.49"/>
     <ellipse fill="#c8c8c8" cx="34.35" cy="46.9" rx="15.16" ry="4.84"/>
     <ellipse fill="#ececec" cx="34.35" cy="46.9" rx="10.72" ry="3.34"/>
-    <text class="mw-food" x="34.35" y="47.6" text-anchor="middle">${food}</text>
+    <g transform="translate(34.35 47.6)"><g>
+      <text class="mw-food" x="0" y="0" text-anchor="middle">${food}</text>
+      ${on && !matchMedia('(prefers-reduced-motion: reduce)').matches ? '<animateTransform attributeName="transform" type="scale" values="1 1; 0.2 1; -1 1; -0.2 1; 1 1" dur="3s" repeatCount="indefinite"/>' : ''}
+    </g></g>
   </svg>`;
 }
 
@@ -151,6 +164,38 @@ function mapSVG(points, kitchen, { markers = true } = {}) {
 }
 
 // ---------- screen 1: onboarding ----------
+// Tapping your name: log out, after checking. Logging out forgets this device's kitchen,
+// microwave and comment key, so comments you posted can no longer be deleted from here.
+function confirmDialog(title, yesLabel, onYes, body = '') {
+  const dlg = h(`<div class="dialog-bg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <div class="dialog">
+      <h3 id="dlgTitle">${esc(title)}</h3>
+      ${body ? `<p>${esc(body)}</p>` : ''}
+      <button class="btn" data-yes>${esc(yesLabel)}</button>
+      <button class="btn ghost" data-no>Cancel</button>
+    </div>
+  </div>`).firstElementChild;
+  dlg.addEventListener('click', (e) => {
+    if (e.target.closest('[data-yes]')) {
+      dlg.remove();
+      onYes();
+    } else if (e.target === dlg || e.target.closest('[data-no]')) {
+      dlg.remove();
+    }
+  });
+  app.querySelector('.screen').appendChild(dlg);
+  dlg.querySelector('[data-no]').focus();
+}
+
+function confirmLogout() {
+  confirmDialog('Log out from Microwava?', 'Yes, log out', () => {
+    state.name = '';
+    localStorage.removeItem('microwava:name');
+    localStorage.removeItem('microwava:profile');
+    renderOnboarding();
+  });
+}
+
 function renderOnboarding() {
   stopPolling();
   app.innerHTML = '';
@@ -189,7 +234,7 @@ const ICON_PLAY = '<svg viewBox="0 0 24 24" width="20" height="20" fill="current
 const ICON_COMMENT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9.5h8M8 12.5h5" stroke-linecap="round"/></svg>';
 
 function cardHTML(a) {
-  const mine = a.kudos.some((k) => k.toLowerCase() === state.name.toLowerCase());
+  const gaveKudos = a.kudos.some((k) => k.toLowerCase() === state.name.toLowerCase());
   const stats = [...a.topStats.filter((s) => s.label !== 'Steps'), { label: 'Time', value: formatTime(a.durationSec) }];
   const kudosText = a.kudos.length === 0 ? 'Be the first to give kudos!' : `${a.kudos.length} gave kudos`;
   const open = state.openComments.has(a.id);
@@ -197,6 +242,7 @@ function cardHTML(a) {
     <div class="card-head">${avatar(a.name)}
       <div><div class="who">${esc(a.name)}</div>
       <div class="meta">${esc(whenLabel(a))}${a.watts ? ` · ${a.watts}W` : ''}<br>${a.food ? `${a.food} ` : ''}Kitchen${placeLabel(a) ? `, ${esc(placeLabel(a))}` : ''}</div></div>
+      ${a.mine ? `<button class="post-del" data-del-post aria-label="Delete activity"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ''}
     </div>
     <h2>${esc(a.title)}</h2>
     ${a.note ? `<p class="note">${esc(a.note)}</p>` : ''}
@@ -206,14 +252,17 @@ function cardHTML(a) {
     ${mapSVG(a.path, kitchenAt(a.layout), { markers: false })}
     <div class="social">
       <div class="kudos-faces">${a.kudos.length ? `<span class="faces">${a.kudos.slice(-3).map((k) => avatar(k, 'sm')).join('')}</span>` : ''}<span>${kudosText}</span></div>
-      ${a.comments.length ? `<button class="comment-count" data-act="comment">${a.comments.length} comment${a.comments.length === 1 ? '' : 's'}</button>` : ''}
+      ${a.comments.length ? `<button class="comment-count" data-act="comment" data-nofocus>${a.comments.length} comment${a.comments.length === 1 ? '' : 's'}</button>` : ''}
     </div>
     <div class="actions">
-      <button data-act="kudos" class="${mine ? 'on' : ''}" aria-label="Give kudos">${ICON_KUDOS}</button>
+      <button data-act="kudos" class="${gaveKudos ? 'on' : ''}" aria-label="${gaveKudos ? 'Kudos given' : 'Give kudos'}" ${gaveKudos ? 'aria-disabled="true"' : ''}>${ICON_KUDOS}</button>
       <button data-act="comment" aria-label="Comment">${ICON_COMMENT}</button>
     </div>
     ${open ? `<div class="comments">
-      ${a.comments.map((c) => `<div class="comment">${avatar(c.name, 'xs')}<div><b>${esc(c.name)}</b>${esc(c.text)}</div></div>`).join('')}
+      ${a.comments.map((c) => `<div class="comment-row${c.mine ? ' mine' : ''}" data-cid="${esc(c.id)}">
+        ${c.mine ? '<button class="comment-del" data-del>Delete</button>' : ''}
+        <div class="comment">${avatar(c.name, 'xs')}<div><b>${esc(c.name)}</b>${esc(c.text)}</div></div>
+      </div>`).join('')}
       <form class="comment-form" data-comment="${a.id}"><input class="field" maxlength="280" placeholder="Add a comment" /><button class="send-btn" type="submit">Send</button></form>
     </div>` : ''}
   </article>`;
@@ -237,11 +286,12 @@ function renderFeed() {
     </div>
     <nav class="dock"><button id="startBtn"><span class="rec"></span>Start</button></nav>
   </section>`));
-  document.getElementById('switchUser').onclick = renderOnboarding;
+  document.getElementById('switchUser').onclick = confirmLogout;
   document.getElementById('startBtn').onclick = renderStart;
   const list = document.getElementById('feedList');
   list.addEventListener('click', onFeedClick);
   list.addEventListener('submit', onCommentSubmit);
+  enableCommentSwipe(list);
   if (state.newId) {
     setTimeout(() => { state.newId = null; }, 1500);
   }
@@ -281,10 +331,15 @@ function replaceActivity(updated) {
 }
 
 async function onFeedClick(e) {
+  const del = e.target.closest('[data-del]');
+  if (del) return deleteComment(del);
+  const delPost = e.target.closest('[data-del-post]');
+  if (delPost) return deleteActivity(delPost.closest('.card').dataset.id);
   const btn = e.target.closest('button[data-act]');
   if (!btn) return;
   const id = btn.closest('.card').dataset.id;
   if (btn.dataset.act === 'kudos') {
+    if (btn.classList.contains('on')) return; // already given: kudos can't be taken back
     try {
       replaceActivity(await api(`/api/activities/${id}/kudos`, { name: state.name }));
       refreshFeedList();
@@ -294,8 +349,80 @@ async function onFeedClick(e) {
   } else {
     state.openComments.has(id) ? state.openComments.delete(id) : state.openComments.add(id);
     refreshFeedList();
-    document.querySelector(`form[data-comment="${id}"] input`)?.focus();
+    // The comment icon jumps to the comment box; "X comments" just opens the thread.
+    if (!btn.hasAttribute('data-nofocus')) document.querySelector(`form[data-comment="${id}"] input`)?.focus();
   }
+}
+
+function deleteActivity(id) {
+  confirmDialog('Are you sure?', 'OK', async () => {
+    try {
+      await api(`/api/activities/${id}`, null, 'DELETE');
+      state.activities = state.activities.filter((x) => x.id !== id);
+      state.openComments.delete(id);
+      refreshFeedList();
+    } catch { toast("Couldn't delete activity. Please try again."); }
+  }, 'Deleting this activity will erase it permanently.');
+}
+
+function deleteComment(btn) {
+  confirmDialog('Are you sure you want to delete this comment?', 'Delete', () => reallyDeleteComment(btn));
+}
+
+async function reallyDeleteComment(btn) {
+  const row = btn.closest('.comment-row');
+  const id = btn.closest('.card').dataset.id;
+  btn.disabled = true;
+  try {
+    replaceActivity(await api(`/api/activities/${id}/comments/${encodeURIComponent(row.dataset.cid)}`, null, 'DELETE'));
+    refreshFeedList();
+  } catch {
+    btn.disabled = false;
+    toast("Couldn't delete comment. Please try again.");
+  }
+}
+
+// On touch screens, swipe one of your own comments left to reveal its Delete button.
+// (With a mouse, the button shows on hover instead: see .comment-del in styles.css.)
+const REVEAL = 84;
+function enableCommentSwipe(list) {
+  let s = null;
+  const closeAll = (except) => list.querySelectorAll('.comment-row.open').forEach((r) => r !== except && r.classList.remove('open'));
+  list.addEventListener('pointerdown', (e) => {
+    const row = e.target.closest('.comment-row.mine');
+    if (e.pointerType === 'mouse' || e.target.closest('[data-del]')) return;
+    closeAll(row);
+    if (!row) return;
+    s = { row, x: e.clientX, y: e.clientY, base: row.classList.contains('open') ? -REVEAL : 0, dir: null, id: e.pointerId };
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x;
+    const dy = e.clientY - s.y;
+    if (!s.dir) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+        s.dir = 'x';
+        s.row.setPointerCapture(e.pointerId);
+        s.row.classList.add('dragging');
+      } else if (Math.abs(dy) > 8) { s = null; return; }
+    }
+    if (s.dir === 'x') {
+      s.offset = Math.min(0, Math.max(-REVEAL, s.base + dx));
+      s.row.querySelector('.comment').style.transform = `translateX(${s.offset}px)`;
+    }
+  });
+  const end = () => {
+    if (!s) return;
+    if (s.dir === 'x') {
+      const c = s.row.querySelector('.comment');
+      c.style.transform = '';
+      s.row.classList.remove('dragging');
+      s.row.classList.toggle('open', s.offset < -REVEAL / 2);
+    }
+    s = null;
+  };
+  list.addEventListener('pointerup', end);
+  list.addEventListener('pointercancel', end);
 }
 
 async function onCommentSubmit(e) {
@@ -326,7 +453,7 @@ function renderStart() {
     <div class="scroll"><div class="start-body">
       ${microwave({ time: formatTime(DEFAULT_SECONDS), food })}
       <div class="option">
-        <div class="option-row"><div>${food} Reheat<small>${formatTime(DEFAULT_SECONDS)} · High power · Kitchen</small></div></div>
+        <div class="option-row"><div>${food} Reheat<small>${formatTime(DEFAULT_SECONDS)} · ${FOODS[food]}</small></div></div>
         <button class="btn" id="go">▶ Start</button>
       </div>
       <p class="tip">When the microwave starts, you have until the time runs out to complete tasks around the kitchen.</p>
@@ -501,6 +628,8 @@ function togglePause() {
     btn.setAttribute('aria-label', 'Resume');
   }
   screen.classList.toggle('is-paused', !!s.pausedAt);
+  const mw = screen.querySelector('svg.mw');
+  if (mw) s.pausedAt ? mw.pauseAnimations() : mw.unpauseAnimations();
   document.getElementById('recDot').textContent = s.pausedAt ? '❚❚ PAUSED' : '● REC';
 }
 function updatePace() {
@@ -556,14 +685,60 @@ function openSheet(groupKey) {
   bg.innerHTML = `<div class="sheet"><div class="grabber"></div><h3>${g.emoji} ${esc(g.label)}</h3>
     ${opts.map(([k, a]) => `<button class="sheet-opt" data-k="${k}"><span class="em">${a.emoji}</span>${esc(a.label)}<span class="n">${count(k) || ''}</span></button>`).join('')}
     <button class="link" data-close>Back</button></div>`;
+  const sheet = bg.querySelector('.sheet');
+  const close = () => {
+    sheet.style.transition = 'transform .25s ease-out';
+    sheet.style.transform = 'translateY(100%)';
+    bg.classList.add('closing');
+    setTimeout(() => bg.remove(), 250);
+  };
+  // Drag the sheet down to dismiss it. A drag that starts on an option doesn't count as a tap.
+  let drag = null;
+  sheet.addEventListener('pointerdown', (e) => {
+    drag = { y: e.clientY, t: performance.now(), dy: 0, moved: false, id: e.pointerId };
+  });
+  sheet.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.dy = Math.max(0, e.clientY - drag.y);
+    if (!drag.moved && drag.dy > 8) {
+      drag.moved = true;
+      sheet.setPointerCapture(e.pointerId);
+      sheet.style.transition = 'none';
+    }
+    if (drag.moved) sheet.style.transform = `translateY(${drag.dy}px)`;
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const { moved, dy, t } = drag;
+    drag = null;
+    if (!moved) return;
+    sheet.dataset.dragged = '1';
+    setTimeout(() => delete sheet.dataset.dragged, 0);
+    const fast = dy / (performance.now() - t) > 0.5;
+    if (dy > sheet.offsetHeight * 0.25 || (fast && dy > 30)) return close();
+    sheet.style.transition = 'transform .2s ease-out';
+    sheet.style.transform = '';
+  };
+  sheet.addEventListener('pointerup', endDrag);
+  sheet.addEventListener('pointercancel', endDrag);
   bg.addEventListener('click', (e) => {
+    if (sheet.dataset.dragged) return;
     const opt = e.target.closest('[data-k]');
     if (opt) {
       doAction(opt.dataset.k);
       opt.querySelector('.n').textContent = count(opt.dataset.k);
+      // +1 floats up from where you tapped (or by the count, for a keyboard press)
+      const r = opt.getBoundingClientRect();
+      const plus = document.createElement('div');
+      plus.className = 'plus';
+      plus.textContent = '+1';
+      plus.style.left = `${e.clientX ? e.clientX - r.left : r.width - 40}px`;
+      plus.style.top = `${e.clientY ? e.clientY - r.top : r.height / 2}px`;
+      opt.appendChild(plus);
+      setTimeout(() => plus.remove(), 800);
       return;
     }
-    if (e.target === bg || e.target.closest('[data-close]')) bg.remove();
+    if (e.target === bg || e.target.closest('[data-close]')) close();
   });
   app.querySelector('.screen').appendChild(bg);
 }
@@ -600,7 +775,6 @@ function renderSave(result) {
     <div class="scroll"><form class="save-body" id="saveForm">
       <input class="field" id="title" maxlength="80" value="${esc(defaultTitle)}" aria-label="Title" />
       <textarea class="field" id="note" maxlength="500" placeholder="How'd it go? How did the time feel? Share more about your microwave session."></textarea>
-      <div class="select-row"><span>${result.food}</span><select disabled><option>Microwave · ${formatTime(result.durationSec)}</option></select></div>
       <div class="preview">
         ${mapSVG(path, kitchen)}
         <div class="stats">${allStats.map((x) => `<div class="stat"><div class="k">${esc(x.label)}</div><div class="v">${esc(x.value)}</div></div>`).join('')}
@@ -611,7 +785,7 @@ function renderSave(result) {
       <button class="btn" type="submit" id="saveBtn" style="margin-top:8px">Save Activity</button>
     </form></div>
   </section>`));
-  document.getElementById('discard').onclick = () => renderFeed();
+  document.getElementById('discard').onclick = () => confirmDialog('Are you sure?', 'OK', () => renderFeed(), 'Discarding this activity will erase it permanently.');
   document.getElementById('saveForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('saveBtn');
