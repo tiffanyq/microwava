@@ -164,7 +164,7 @@ function renderOnboarding() {
     <form id="nameForm" autocomplete="off">
       <div>
         <label for="nameInput">Enter your name here:</label>
-        <input id="nameInput" class="field" maxlength="40" placeholder="e.g. Tiffany Q" value="${esc(state.name)}" required />
+        <input id="nameInput" class="field" maxlength="40" value="${esc(state.name)}" required />
       </div>
       <button class="btn" type="submit">Pair my microwave</button>
     </form>
