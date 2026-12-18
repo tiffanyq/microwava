@@ -207,17 +207,18 @@ function renderOnboarding() {
       <h2>Record. Reheat. Kudos.</h2>
       <p>Every effort counts on Microwava. Track and share with friends. Start your journey today.</p>
     </div>
-    <form id="nameForm" autocomplete="off">
+    <form id="joinForm" autocomplete="off">
       <div>
-        <label for="nameInput">Enter your name here:</label>
-        <input id="nameInput" class="field" maxlength="40" value="${esc(state.name)}" required />
+        <label for="microwaver">Enter your name here:</label>
+        <input id="microwaver" name="microwaver" class="field" maxlength="40" value="${esc(state.name)}" required
+          autocomplete="off" autocapitalize="words" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other" />
       </div>
       <button class="btn" type="submit">Pair my microwave</button>
     </form>
   </section>`));
-  const input = document.getElementById('nameInput');
+  const input = document.getElementById('microwaver');
   setTimeout(() => input.focus(), 50);
-  document.getElementById('nameForm').addEventListener('submit', (e) => {
+  document.getElementById('joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = input.value.replace(/\s+/g, ' ').trim();
     if (!name) return;

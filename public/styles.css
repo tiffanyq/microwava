@@ -19,7 +19,7 @@
   --shadow-3: 0 30px 70px 0 rgba(0, 0, 0, 0.3);
   --ease: ease-out;
   --phone-w: 393px;
-  --phone-h: 852px;
+  --phone-h: max(640px, min(852px, calc(100vh - 74px)));
 }
 
 * { box-sizing: border-box; }
@@ -106,7 +106,7 @@ textarea.field { resize: none; min-height: 96px; font-size: 16px; line-height: 2
 @keyframes toast { 0% { opacity: 0; } 10%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---------- onboarding ---------- */
-.onboard { padding: 28px 28px 40px; justify-content: space-between; background: var(--card); }
+.onboard { padding: 28px 28px 40px; justify-content: space-between; background: var(--card); overflow-y: auto; scrollbar-width: none; }
 .onboard .hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-top: 18px; }
 .onboard h2 { font-size: 32px; line-height: 32px; font-weight: 600; margin: 18px 0 8px; }
 .onboard p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 24px; letter-spacing: .033em; }
