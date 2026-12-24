@@ -24,7 +24,7 @@ export function seedActivities() {
     {
       name: 'Juniper O',
       title: 'Lunch Pizza',
-      food: '🍕',
+      food: 'pizza',
       note: 'Got the whole dishwasher unloaded today!',
       feel: 'Max Effort',
       durationSec: 90,
@@ -36,8 +36,8 @@ export function seedActivities() {
     },
     {
       name: 'Mira',
-      title: 'Morning Oatmeal',
-      food: '🥣',
+      title: 'Morning Coffee',
+      food: 'coffee',
       note: 'Brain absolutely fried today',
       feel: 'Moderate',
       durationSec: 60,
@@ -50,7 +50,7 @@ export function seedActivities() {
     {
       name: 'Dee',
       title: 'Evening Noodles',
-      food: '🍜',
+      food: 'noodles',
       note: 'i think the recording glitched...didnt actually water this many plants :(',
       feel: 'The microwave gifted me time',
       durationSec: 60,
@@ -66,7 +66,7 @@ export function seedActivities() {
     {
       name: 'Tiffany',
       title: 'Night Burrito',
-      food: '🌯',
+      food: 'burrito',
       note: 'Just stood there and watched it spin. Felt nice actually',
       feel: 'Easy',
       durationSec: 45,

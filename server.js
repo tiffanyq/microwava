@@ -1,10 +1,10 @@
 import express from 'express';
 import { JSONFilePreset } from 'lowdb/node';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ACTIONS, FEELINGS, computeStats, pathFor, stepsFor, randomWattage, WATTAGES, LEGACY_ACTIONS, kitchenAt, randomLayout, isLayout, legacyLayoutFor, FOODS } from './public/catalog.js';
+import { ACTIONS, FEELINGS, computeStats, pathFor, stepsFor, randomWattage, WATTAGES, LEGACY_ACTIONS, kitchenAt, randomLayout, isLayout, legacyLayoutFor, FOODS, LEGACY_FOODS } from './public/catalog.js';
 import { seedActivities } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -14,6 +14,16 @@ mkdirSync(DATA_DIR, { recursive: true });
 const db = await JSONFilePreset(path.join(DATA_DIR, 'db.json'), { activities: [] });
 const app = express();
 app.use(express.json({ limit: '50kb' }));
+app.set('trust proxy', 1);
+
+// Link previews need a full image URL, so fill in the address the site is being visited at.
+const indexHtml = readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+app.get(['/', '/index.html'], (req, res) => {
+  const host = req.get('host') || '';
+  const origin = /^[\w.-]+(:\d+)?$/.test(host) ? `${req.protocol === 'https' ? 'https' : 'http'}://${host}` : '';
+  res.type('html').send(indexHtml.replaceAll('__ORIGIN__', origin));
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -31,6 +41,7 @@ function buildActivity(input) {
   // The player's kitchen and microwave come from their device; anything unexpected gets a random one.
   const layout = isLayout(input.layout) ? input.layout : randomLayout();
   const kitchen = kitchenAt(layout);
+  const food = LEGACY_FOODS[input.food] || input.food;
   return {
     id: input.id || randomUUID(),
     name,
@@ -47,7 +58,7 @@ function buildActivity(input) {
     total: stats.total,
     steps: stepsFor(actionKeys, kitchen),
     watts: WATTAGES.includes(input.watts) ? input.watts : randomWattage(),
-    food: FOODS[input.food] ? input.food : '',
+    food: FOODS[food] ? food : '',
     layout,
     path: pathFor(actionKeys, kitchen),
     kudos: Array.isArray(input.kudos) ? input.kudos : [],
@@ -168,11 +179,12 @@ for (const a of db.data.activities) {
     migrated = true;
   }
   if (OLD_FEELINGS[a.feel]) { a.feel = OLD_FEELINGS[a.feel]; migrated = true; }
-  // Posts from before the food was saved: work it out from the title ("Lunch Pizza" is 🍕).
+  // Posts from before the food was saved: work it out from the title ("Lunch Pizza" is pizza).
   if (!('food' in a)) {
-    a.food = Object.keys(FOODS).find((emoji) => new RegExp(`\\b${FOODS[emoji]}\\b`, 'i').test(a.title || '')) || '';
+    a.food = Object.keys(FOODS).find((food) => new RegExp(`\\b${FOODS[food]}\\b`, 'i').test(a.title || '')) || '';
     migrated = true;
   }
+  if (LEGACY_FOODS[a.food]) { a.food = LEGACY_FOODS[a.food]; migrated = true; }
 }
 if (migrated) await db.write();
 

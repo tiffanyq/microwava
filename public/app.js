@@ -1,9 +1,18 @@
 import { ACTIONS, GROUPS, FEELINGS, FOODS, kitchenAt, randomLayout, isLayout, KITCHEN_DESIGNS, randomWattage, WATTAGES, spotFor, titleFor, formatTime, computeStats, pathFor, stepsFor, placeFor } from './catalog.js';
 
 const app = document.getElementById('app');
+
+// On desktop the phone is drawn at real iPhone size (393×852) and scaled down to fit short
+// windows. 74px leaves room for the page padding and the bezel.
+function fitPhone() {
+  const scale = Math.min(1, (innerHeight - 74) / 852, (innerWidth - 74) / 393);
+  document.documentElement.style.setProperty('--phone-scale', Math.max(0.5, scale).toFixed(3));
+}
+fitPhone();
+addEventListener('resize', fitPhone);
 const params = new URLSearchParams(location.search);
 const DEFAULT_SECONDS = Math.min(Math.max(Number(params.get('seconds')) || 60, 3), 180);
-const FOOD_EMOJIS = Object.keys(FOODS);
+const FOOD_KEYS = Object.keys(FOODS);
 
 // This device's player: a kitchen layout and microwave wattage picked at random, and a private
 // key that lets them delete their own comments. All kept until they log out or pair the
@@ -47,8 +56,10 @@ function avatar(name, cls = '') {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
   return `<span class="avatar ${cls}" style="background:${AV_COLORS[hash % AV_COLORS.length]}" title="${esc(name)}">${esc(initials || '?')}</span>`;
 }
+// One of the hand-drawn icons in /icons.
+const icon = (name) => `<img class="ico" src="/icons/${name}.png" alt="" draggable="false" />`;
 // Full-screen black "Nice work!" moment. `then` runs as it fades, revealing the next screen.
-function celebrate(text, emoji, then) {
+function celebrate(text, iconName, then) {
   const phone = document.querySelector('.phone');
   document.querySelector('.celebrate')?.remove();
   const el = h(`<div class="celebrate" role="status">
@@ -56,7 +67,7 @@ function celebrate(text, emoji, then) {
       <path d="M430 -40 C 380 120, 300 190, 170 250 S -20 340, -60 420" />
       <path d="M-60 640 C 40 720, 120 760, 220 760 S 380 700, 460 640" />
     </svg>
-    <div class="celebrate-body">${emoji ? `<span class="celebrate-icon">${esc(emoji)}</span>` : ''}<h2>${esc(text)}</h2></div>
+    <div class="celebrate-body">${iconName ? `<span class="celebrate-icon">${icon(iconName)}</span>` : ''}<h2>${esc(text)}</h2></div>
   </div>`).firstElementChild;
   phone.appendChild(el);
   phone.classList.add('dark');
@@ -105,29 +116,17 @@ function whenLabel(a) {
 const placeLabel = (a) => placeFor(a.timeZone);
 
 // ---------- microwave + kitchen drawings ----------
-// The microwave drawing (from microwave.svg). The timer shows on its black display and
+// The hand-drawn microwave (microwave-ink.png, 800 x 572). The timer shows on its black display and
 // the food sits on the plate, spinning while it runs.
-function microwave({ time = '1:00', on = false, mini = false, food = '🍲' } = {}) {
-  const dots = [[78.35, 37], [78.35, 41.42], [78.35, 45.84], [82.96, 37], [82.96, 41.42], [82.96, 45.84], [82.96, 50.25], [87.57, 37], [87.57, 41.42], [87.57, 45.84]]
-    .map(([cx, cy]) => `<circle fill="#949494" cx="${cx}" cy="${cy}" r="1.64"/>`).join('');
-  return `<svg class="mw ${on ? 'on' : ''} ${mini ? 'mini' : ''}" viewBox="0 0 95.51 64.8" role="img" aria-label="Microwave">
-    <rect fill="#e0e0e0" width="95.51" height="64.8" rx="3.04"/>
-    <rect fill="#606060" x="4.05" y="2.22" width="87.94" height="11.22" rx="2.74"/>
-    <rect fill="#646464" x="4.05" y="15.61" width="60.04" height="46.35" rx="3.14"/>
-    <rect fill="#fbff64" stroke="#000" x="9.49" y="21.42" width="49.17" height="34.72" rx="2.44"/>
-    <rect fill="#c4c4c4" x="67.21" y="15.61" width="4.45" height="46.35" rx="2.23"/>
-    <rect fill="#000" x="73.93" y="15.38" width="18.06" height="10.32" rx="1.5"/>
-    <text class="mw-display" data-display x="82.96" y="20.9" text-anchor="middle" dominant-baseline="middle">${time}</text>
-    <rect fill="#fc5200" x="73.93" y="55.71" width="18.06" height="6.25" rx="1.05"/>
-    <circle fill="#fff" cx="77.67" cy="29.71" r="1.83"/><circle fill="#fff" cx="82.96" cy="29.71" r="1.83"/><circle fill="#fff" cx="88.26" cy="29.71" r="1.83"/>
-    ${dots}
-    <circle fill="#ff6060" stroke="#000" stroke-width=".3" cx="78.35" cy="50.25" r="1.49"/>
-    <circle fill="#60ff60" stroke="#000" stroke-width=".3" cx="87.57" cy="50.25" r="1.49"/>
-    <ellipse fill="#c8c8c8" cx="34.35" cy="46.9" rx="15.16" ry="4.84"/>
-    <ellipse fill="#ececec" cx="34.35" cy="46.9" rx="10.72" ry="3.34"/>
-    <g transform="translate(34.35 47.6)"><g>
-      <text class="mw-food" x="0" y="0" text-anchor="middle">${food}</text>
-      ${on && !matchMedia('(prefers-reduced-motion: reduce)').matches ? '<animateTransform attributeName="transform" type="scale" values="1 1; 0.2 1; -1 1; -0.2 1; 1 1" dur="3s" repeatCount="indefinite"/>' : ''}
+// FOOD_Y sets each drawing's height so its bottom edge rests on the plate.
+const FOOD_Y = { vegetables: -21, water: -21, sweet_potato: -17.5, coffee: -17, pizza: -20, egg: -20.7, noodles: -19, rice: -18.6, burrito: -17.3, pasta: -14.3, self: -20.7 };
+function microwave({ time = '1:00', on = false, mini = false, food = 'noodles' } = {}) {
+  return `<svg class="mw ${on ? 'on' : ''} ${mini ? 'mini' : ''}" viewBox="0 0 800 572" role="img" aria-label="Microwave">
+    <image href="/microwave-ink.png" width="800" height="572"/>
+    <text class="mw-display" data-display x="623" y="224" text-anchor="middle" dominant-baseline="middle">${time}</text>
+    <g transform="translate(228 414) scale(6.9)"><g>
+      <image href="/icons/${food}.png" x="-12" y="${FOOD_Y[food] ?? -20}" width="24" height="24"/>
+      ${on && !matchMedia('(prefers-reduced-motion: reduce)').matches ? '<animateTransform attributeName="transform" type="scale" values="1 1; 0.2 1; -1 1; -0.2 1; 1 1" dur="6s" repeatCount="indefinite"/>' : ''}
     </g></g>
   </svg>`;
 }
@@ -203,7 +202,7 @@ function renderOnboarding() {
   app.append(h(`<section class="screen onboard">
     <div class="hero">
       <div class="logo" style="font-size:30px">MICROWAVA</div>
-      <div style="width:100%;display:flex;justify-content:center;margin-top:26px">${microwave({ time: 'HI!', food: '👋' })}</div>
+      <div style="width:100%;display:flex;justify-content:center;margin-top:26px">${microwave({ time: 'HI!', food: 'self' })}</div>
       <h2>Record. Reheat. Kudos.</h2>
       <p>Every effort counts on Microwava. Track and share with friends. Start your journey today.</p>
     </div>
@@ -243,7 +242,7 @@ function cardHTML(a) {
   return `<article class="card ${a.id === state.newId ? 'new' : ''}" data-id="${a.id}">
     <div class="card-head">${avatar(a.name)}
       <div><div class="who">${esc(a.name)}</div>
-      <div class="meta">${esc(whenLabel(a))}${a.watts ? ` · ${a.watts}W` : ''}<br>${a.food ? `${a.food} ` : ''}Kitchen${placeLabel(a) ? `, ${esc(placeLabel(a))}` : ''}</div></div>
+      <div class="meta">${esc(whenLabel(a))}${a.watts ? ` · ${a.watts}W` : ''}<br>${FOODS[a.food] ? `${icon(a.food)} ` : ''}Kitchen${placeLabel(a) ? `, ${esc(placeLabel(a))}` : ''}</div></div>
       ${a.mine ? `<button class="post-del" data-del-post aria-label="Delete activity"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ''}
     </div>
     <h2>${esc(a.title)}</h2>
@@ -510,14 +509,14 @@ async function onCommentSubmit(e) {
 // ---------- screen 3: start ----------
 function renderStart() {
   stopRetry();
-  const food = FOOD_EMOJIS[Math.floor(Math.random() * FOOD_EMOJIS.length)];
+  const food = FOOD_KEYS[Math.floor(Math.random() * FOOD_KEYS.length)];
   app.innerHTML = '';
   app.append(h(`<section class="screen">
     <div class="topbar"><button class="icon-btn" id="back" aria-label="Back">‹</button><h1>Microwave</h1><span style="width:44px"></span></div>
     <div class="scroll"><div class="start-body">
       ${microwave({ time: formatTime(DEFAULT_SECONDS), food })}
       <div class="option">
-        <div class="option-row"><div>${food} Reheat<small>${formatTime(DEFAULT_SECONDS)} · ${FOODS[food]}</small></div></div>
+        <div class="option-row"><div>${icon(food)} Reheat<small>${formatTime(DEFAULT_SECONDS)} · ${FOODS[food]}</small></div></div>
         <button class="btn" id="go">▶ Start</button>
       </div>
       <p class="tip">When the microwave starts, you have until the time runs out to complete tasks around the kitchen.</p>
@@ -597,12 +596,14 @@ function renderGame(food) {
   try { sound.ctx = sound.ctx || new (window.AudioContext || window.webkitAudioContext)(); sound.ctx.resume(); } catch {}
   const s = state.session = { food, actions: [], startedAt: performance.now(), duration: DEFAULT_SECONDS, timer: null, done: false, pausedAt: null, pausedTotal: 0, kitchen: kitchenAt(profile().layout) };
   const { kitchen } = s;
+  // Load the drawings inside the pick-lists now, so they don't pop in when a list opens.
+  for (const a of Object.values(ACTIONS)) if (a.group) new Image().src = `/icons/${a.icon}.png`;
 
   const topLevel = Object.entries(ACTIONS).filter(([, a]) => !a.group)
     .map(([k, a]) => ({ key: k, ...a }))
     .concat(Object.entries(GROUPS).map(([k, g]) => ({ key: k, group: k, isGroup: true, ...g })));
   const spots = topLevel.map((a) => `<button class="spot" data-key="${a.key}" ${a.isGroup ? 'data-group="1"' : ''} style="left:${kitchen.spots[a.key].x}%;top:${kitchen.spots[a.key].y}%">
-      <span class="bubble">${a.emoji}<span class="count" hidden>0</span></span><span class="lbl">${esc(a.tag || a.label)}</span></button>`).join('');
+      <span class="bubble">${icon(a.icon)}<span class="count" hidden>0</span></span><span class="lbl">${esc(a.tag || a.label)}</span></button>`).join('');
 
   app.innerHTML = '';
   app.append(h(`<section class="screen game">
@@ -736,8 +737,7 @@ function doAction(key) {
   document.getElementById('hudCount').textContent = s.actions.length;
   document.getElementById('hudSteps').textContent = stepsFor(s.actions, s.kitchen);
   updatePace();
-  const lines = [`${a.emoji} ${a.label} ×${s.actions.filter((k) => k === key).length}`];
-  document.getElementById('ticker').textContent = lines[0];
+  document.getElementById('ticker').innerHTML = `${icon(a.icon)} ${esc(a.label)} ×${s.actions.filter((k) => k === key).length}`;
 }
 
 function openSheet(groupKey) {
@@ -746,8 +746,8 @@ function openSheet(groupKey) {
   const count = (k) => state.session.actions.filter((x) => x === k).length;
   const bg = document.createElement('div');
   bg.className = 'sheet-bg';
-  bg.innerHTML = `<div class="sheet"><div class="grabber"></div><h3>${g.emoji} ${esc(g.label)}</h3>
-    ${opts.map(([k, a]) => `<button class="sheet-opt" data-k="${k}"><span class="em">${a.emoji}</span>${esc(a.label)}<span class="n">${count(k) || ''}</span></button>`).join('')}
+  bg.innerHTML = `<div class="sheet"><div class="grabber"></div><h3>${icon(g.icon)} ${esc(g.label)}</h3>
+    ${opts.map(([k, a]) => `<button class="sheet-opt" data-k="${k}"><span class="em">${icon(a.icon)}</span>${esc(a.label)}<span class="n">${count(k) || ''}</span></button>`).join('')}
     <button class="link" data-close>Back</button></div>`;
   const sheet = bg.querySelector('.sheet');
   const close = () => {
@@ -796,8 +796,9 @@ function openSheet(groupKey) {
       const plus = document.createElement('div');
       plus.className = 'plus';
       plus.textContent = '+1';
-      plus.style.left = `${e.clientX ? e.clientX - r.left : r.width - 40}px`;
-      plus.style.top = `${e.clientY ? e.clientY - r.top : r.height / 2}px`;
+      const k = r.width / opt.offsetWidth || 1; // undo the desktop phone scaling
+      plus.style.left = `${e.clientX ? (e.clientX - r.left) / k : opt.offsetWidth - 40}px`;
+      plus.style.top = `${e.clientY ? (e.clientY - r.top) / k : opt.offsetHeight / 2}px`;
       opt.appendChild(plus);
       setTimeout(() => plus.remove(), 800);
       return;
@@ -845,7 +846,7 @@ function renderSave(result) {
           <div class="stat"><div class="k">Steps</div><div class="v">${stepsFor(result.actions, kitchen)}</div></div></div>
       </div>
       <h4>Details</h4>
-      <div class="select-row"><span>😮‍💨</span><select id="feel"><option value="">How did that activity feel?</option>${FEELINGS.map((f) => `<option>${esc(f)}</option>`).join('')}</select></div>
+      <div class="select-row"><span>${icon('self')}</span><select id="feel"><option value="">How did that activity feel?</option>${FEELINGS.map((f) => `<option>${esc(f)}</option>`).join('')}</select></div>
       <button class="btn" type="submit" id="saveBtn" style="margin-top:8px">Save Activity</button>
     </form></div>
   </section>`));

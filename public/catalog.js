@@ -3,50 +3,51 @@
 
 // label: shown in the game ticker and pick-lists · tag: the short name under each kitchen spot
 // short: the stat name on a post ("Counter wipes 4")
+// icon: the drawing in /icons
 export const ACTIONS = {
-  rack:       { label: 'Unload the drying rack',      tag: 'Drying rack', short: 'Rack unloads',        emoji: '🍽️' },
-  hands:      { label: 'Wash your hands',             tag: 'Hands',  short: 'Hand washes',         emoji: '🧼' },
-  soap:       { label: 'Refill the soap',             tag: 'Soap', short: 'Soap refills',        emoji: '🧴' },
-  hot_water:  { label: 'Refill the hot water dispenser', tag: 'Hot water', short: 'Hot water refills', emoji: '🫖' },
-  towel:      { label: 'Fold the dish towel',         tag: 'Dish towel',  short: 'Towels folded',       emoji: '🧺' },
-  bottle:     { label: 'Wash a water bottle',         tag: 'Water bottle', short: 'Bottles washed',     emoji: '🫙' },
-  pitcher:    { label: 'Refill the water pitcher',    tag: 'Pitcher',     short: 'Pitcher refills',     emoji: '🚰' },
-  fridge:     { label: 'Organize the fridge',         tag: 'Fridge',      short: 'Fridge tidies',       emoji: '🧊' },
-  drawer:     { label: 'Organize a drawer',           tag: 'Drawer',      short: 'Drawers tidied',   emoji: '🗄️' },
-  cabinet:    { label: 'Organize a cabinet',          tag: 'Cabinet',     short: 'Cabinets tidied',  emoji: '🥫' },
-  counter:    { label: 'Wipe the counter',            tag: 'Counter', short: 'Counter wipes',      emoji: '🧽' },
-  magnets:    { label: 'Rearrange the fridge magnets', tag: 'Magnets',    short: 'Magnets moved',       emoji: '🧲' },
-  plants:     { label: 'Water a plant',               tag: 'Plant', short: 'Plants watered',      emoji: '🪴' },
-  sweep:      { label: 'Sweep',                       tag: 'Floor',       short: 'Sweeps',              emoji: '🧹' },
-  lights:     { label: 'Flip the lights',             tag: 'Lights',      short: 'Light flips',         emoji: '💡' },
+  rack:       { label: 'Unload the drying rack',      tag: 'Drying rack', short: 'Rack unloads',        icon: 'dish_rack' },
+  hands:      { label: 'Wash your hands',             tag: 'Hands',  short: 'Hand washes',         icon: 'hands' },
+  soap:       { label: 'Refill the soap',             tag: 'Soap', short: 'Soap refills',        icon: 'soap' },
+  hot_water:  { label: 'Refill the hot water dispenser', tag: 'Hot water', short: 'Hot water refills', icon: 'hot_water' },
+  towel:      { label: 'Fold the dish towel',         tag: 'Dish towel',  short: 'Towels folded',       icon: 'dish_towel' },
+  bottle:     { label: 'Wash a water bottle',         tag: 'Water bottle', short: 'Bottles washed',     icon: 'water_bottle' },
+  pitcher:    { label: 'Refill the water pitcher',    tag: 'Pitcher',     short: 'Pitcher refills',     icon: 'pitcher' },
+  fridge:     { label: 'Organize the fridge',         tag: 'Fridge',      short: 'Fridge tidies',       icon: 'fridge' },
+  drawer:     { label: 'Organize a drawer',           tag: 'Drawer',      short: 'Drawers tidied',   icon: 'drawer' },
+  cabinet:    { label: 'Organize a cabinet',          tag: 'Cabinet',     short: 'Cabinets tidied',  icon: 'cabinet' },
+  counter:    { label: 'Wipe the counter',            tag: 'Counter', short: 'Counter wipes',      icon: 'counter' },
+  magnets:    { label: 'Rearrange the fridge magnets', tag: 'Magnets',    short: 'Magnets moved',       icon: 'magnet' },
+  plants:     { label: 'Water a plant',               tag: 'Plant', short: 'Plants watered',      icon: 'plant' },
+  sweep:      { label: 'Sweep',                       tag: 'Floor',       short: 'Sweeps',              icon: 'floor' },
+  lights:     { label: 'Flip the lights',             tag: 'Lights',      short: 'Light flips',         icon: 'lights' },
   // unload the dishwasher
-  dw_utensil: { label: 'Utensil',           short: 'Utensils put away',   emoji: '🍴', group: 'dishwasher' },
-  dw_plate:   { label: 'Plate',             short: 'Plates put away',     emoji: '🍽️', group: 'dishwasher' },
-  dw_bowl:    { label: 'Bowl',              short: 'Bowls put away',      emoji: '🥣', group: 'dishwasher' },
-  dw_pot:     { label: 'Pot',               short: 'Pots put away',       emoji: '🍲', group: 'dishwasher' },
-  dw_cup:     { label: 'Cup',               short: 'Cups put away',       emoji: '☕️', group: 'dishwasher' },
-  dw_container: { label: 'Storage container', short: 'Containers tidied', emoji: '🫙', group: 'dishwasher' },
+  dw_utensil: { label: 'Utensil',           short: 'Utensils put away',   icon: 'utensil', group: 'dishwasher' },
+  dw_plate:   { label: 'Plate',             short: 'Plates put away',     icon: 'plate', group: 'dishwasher' },
+  dw_bowl:    { label: 'Bowl',              short: 'Bowls put away',      icon: 'bowl', group: 'dishwasher' },
+  dw_pot:     { label: 'Pot',               short: 'Pots put away',       icon: 'pot', group: 'dishwasher' },
+  dw_cup:     { label: 'Cup',               short: 'Cups put away',       icon: 'cup', group: 'dishwasher' },
+  dw_container: { label: 'Storage container', short: 'Containers tidied', icon: 'storage_container', group: 'dishwasher' },
   // self
-  squats:     { label: 'Squat',             short: 'Squats',              emoji: '🏋️', group: 'self' },
-  calf:       { label: 'Calf raise',        short: 'Calf raises',         emoji: '🦵', group: 'self' },
-  jump:       { label: 'Jump',              short: 'Jumps',               emoji: '🦘', group: 'self' },
-  stretch:    { label: 'Stretch',           short: 'Stretches',           emoji: '🧘', group: 'self' },
-  think:      { label: 'Think',             short: 'Thoughts',            emoji: '🤔', group: 'self' },
-  stare_mw:   { label: 'Stare at microwave', short: 'Stares', emoji: '🫥', group: 'self' },
-  hum:        { label: 'Hum with microwave', short: 'Hums',               emoji: '🎶', group: 'self' },
+  squats:     { label: 'Squat',             short: 'Squats',              icon: 'squat', group: 'self' },
+  calf:       { label: 'Calf raise',        short: 'Calf raises',         icon: 'calf_raise', group: 'self' },
+  jump:       { label: 'Jump',              short: 'Jumps',               icon: 'jump', group: 'self' },
+  stretch:    { label: 'Stretch',           short: 'Stretches',           icon: 'stretch', group: 'self' },
+  think:      { label: 'Think',             short: 'Thoughts',            icon: 'think', group: 'self' },
+  stare_mw:   { label: 'Stare at microwave', short: 'Stares', icon: 'stare', group: 'self' },
+  hum:        { label: 'Hum with microwave', short: 'Hums',               icon: 'hum', group: 'self' },
   // phone
-  read_text:  { label: 'Read a text',       short: 'Texts read',          emoji: '👀', group: 'phone' },
-  text_back:  { label: 'Text back',         short: 'Texts sent',          emoji: '💬', group: 'phone' },
-  mark_unread: { label: 'Mark a text as unread', short: 'Marked unread',  emoji: '🔵', group: 'phone' },
-  del_email:  { label: 'Delete an email',   short: 'Emails deleted',      emoji: '📧', group: 'phone' },
-  del_photo:  { label: 'Delete a photo',    short: 'Photos deleted',      emoji: '🖼️', group: 'phone' },
-  close_tab:  { label: 'Close a tab',       short: 'Tabs closed',         emoji: '🗂️', group: 'phone' },
+  read_text:  { label: 'Read a text',       short: 'Texts read',          icon: 'read_text', group: 'phone' },
+  text_back:  { label: 'Text back',         short: 'Texts sent',          icon: 'reply', group: 'phone' },
+  mark_unread: { label: 'Mark a text as unread', short: 'Marked unread',  icon: 'mark_unread', group: 'phone' },
+  del_email:  { label: 'Delete an email',   short: 'Emails deleted',      icon: 'delete', group: 'phone' },
+  del_photo:  { label: 'Delete a photo',    short: 'Photos deleted',      icon: 'delete', group: 'phone' },
+  close_tab:  { label: 'Close a tab',       short: 'Tabs closed',         icon: 'close_tab', group: 'phone' },
 };
 
 export const GROUPS = {
-  dishwasher: { label: 'Unload the dishwasher', tag: 'Dishwasher', emoji: '🫧' },
-  self:       { label: 'Self', tag: 'Self', emoji: '🧍' },
-  phone:      { label: 'Pick up your phone', tag: 'Phone', emoji: '📱' },
+  dishwasher: { label: 'Unload the dishwasher', tag: 'Dishwasher', icon: 'dishwasher' },
+  self:       { label: 'Self', tag: 'Self', icon: 'self' },
+  phone:      { label: 'Pick up your phone', tag: 'Phone', icon: 'phone' },
 };
 
 // Action keys from before the list above, and what each became. Used to redraw old posts' maps.
@@ -62,19 +63,24 @@ export const FEELINGS = [
   'The microwave gifted me time',
 ];
 
-// The food that spins in the microwave, picked at random for each run.
+// The food that spins in the microwave, picked at random for each run. Keys are drawings in /icons.
 export const FOODS = {
-  '🍲': 'Stew',
-  '🍝': 'Pasta',
-  '🌯': 'Burrito',
-  '🍛': 'Curry',
-  '🥣': 'Oatmeal',
-  '🍜': 'Noodles',
-  '🍕': 'Pizza',
-  '☕️': 'Coffee',
-  '🍚': 'Rice',
-  '🥛': 'Milk',
-  '🥡': 'Takeout',
+  pasta: 'Pasta',
+  burrito: 'Burrito',
+  noodles: 'Noodles',
+  pizza: 'Pizza',
+  coffee: 'Coffee',
+  rice: 'Rice',
+  vegetables: 'Vegetables',
+  water: 'Water',
+  sweet_potato: 'Sweet Potato',
+  egg: 'Egg',
+};
+
+// Foods used to be saved as emojis. Ones without a drawing (stew, oatmeal...) aren't here:
+// those posts keep their title and just show no food icon.
+export const LEGACY_FOODS = {
+  '🍝': 'pasta', '🌯': 'burrito', '🍜': 'noodles', '🍕': 'pizza', '☕️': 'coffee', '🍚': 'rice',
 };
 
 // Default activity title: time of day plus the food spinning in the microwave.
