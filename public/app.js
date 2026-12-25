@@ -163,16 +163,20 @@ function mapSVG(points, kitchen, { markers = true } = {}) {
   </svg>`;
 }
 
+// only for mobile dimensions (landing page)
+const BYLINE = '<p class="byline">By <a href="https://anotherbrowsertab.com" target="_blank" rel="noopener">Another Browser Tab</a></p>';
+
 // ---------- screen 1: onboarding ----------
 // Tapping your name: log out, after checking. Logging out forgets this device's kitchen,
 // microwave and comment key, so comments you posted can no longer be deleted from here.
-function confirmDialog(title, yesLabel, onYes, body = '') {
+function confirmDialog(title, yesLabel, onYes, body = '', footer = '') {
   const dlg = h(`<div class="dialog-bg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
     <div class="dialog">
       <h3 id="dlgTitle">${esc(title)}</h3>
       ${body ? `<p>${esc(body)}</p>` : ''}
       <button class="btn" data-yes>${esc(yesLabel)}</button>
       <button class="btn ghost" data-no>Cancel</button>
+      ${footer}
     </div>
   </div>`).firstElementChild;
   dlg.addEventListener('click', (e) => {
@@ -193,7 +197,7 @@ function confirmLogout() {
     localStorage.removeItem('microwava:name');
     localStorage.removeItem('microwava:profile');
     renderOnboarding();
-  });
+  }, '', BYLINE);
 }
 
 function renderOnboarding() {
@@ -201,10 +205,11 @@ function renderOnboarding() {
   app.innerHTML = '';
   app.append(h(`<section class="screen onboard">
     <div class="hero">
-      <div class="logo" style="font-size:30px">MICROWAVA</div>
+      <div><a class="logo" style="font-size:30px" href="https://anotherbrowsertab.com" target="_blank" rel="noopener">MICROWAVA</a></div>
       <div style="width:100%;display:flex;justify-content:center;margin-top:26px">${microwave({ time: 'HI!', food: 'self' })}</div>
       <h2>Record. Reheat. Kudos.</h2>
       <p>Every effort counts on Microwava. Track and share with friends. Start your journey today.</p>
+      ${BYLINE}
     </div>
     <form id="joinForm" autocomplete="off">
       <div>
@@ -279,7 +284,7 @@ function renderFeed() {
   app.innerHTML = '';
   app.append(h(`<section class="screen">
     <div class="feed-top">
-      <span class="logo">MICROWAVA</span>
+      <a class="logo" href="https://anotherbrowsertab.com" target="_blank" rel="noopener">MICROWAVA</a>
       <button class="me" id="switchUser" title="Switch microwaver">${avatar(state.name, 'xs')}<span>${esc(state.name)}</span></button>
     </div>
     <div class="scroll feed" id="feedScroll">

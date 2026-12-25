@@ -38,15 +38,30 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 a, button, [role="button"], input, select, textarea { transition: color .15s var(--ease), background-color .15s var(--ease), border-color .15s var(--ease), opacity .15s var(--ease); }
 
+/* ---------- desktop riso background ---------- */
+/* p5.riso in coral and orange */
+@media (min-width: 761px) {
+  body { background: linear-gradient(rgba(255, 255, 255, .7), rgba(255, 255, 255, .7)), url(/kitchen-riso.webp) center / cover no-repeat fixed var(--bg); }
+}
+
 /* ---------- desktop frame ---------- */
 .desk { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 64px; padding: 24px; }
 /* On short screens (e.g. a 14" laptop) the whole phone is scaled down to fit, so everything
    keeps its proportions. app.js sets --phone-scale from the window size. */
 @media (min-width: 761px) {
-  .desk { height: 100vh; overflow: hidden; }
+  .desk { height: 100vh; overflow: hidden; position: relative; }
   .phone { flex: 0 0 auto; transform: scale(var(--phone-scale, 1)); }
 }
-.logo { font-weight: 900; letter-spacing: -0.5px; color: var(--orange); font-size: 22px; }
+/* Another Browser Tab logo */
+.credit {
+  position: absolute; left: 24px; top: 24px; transition: opacity .15s var(--ease);
+}
+.credit img { display: block; width: 130px; height: auto; }
+.credit:hover { opacity: .7; }
+/* Phones - different credit style */
+.byline { display: none; }
+.byline a { color: var(--orange-text); text-decoration: underline; text-underline-offset: 3px; }
+.logo { font-weight: 900; letter-spacing: -0.5px; color: var(--orange); font-size: 22px; text-decoration: none; }
 
 .phone {
   position: relative;
@@ -80,7 +95,8 @@ a, button, [role="button"], input, select, textarea { transition: color .15s var
   html, body { overflow: hidden; overscroll-behavior: none; }
   .desk { padding: 0; display: block; }
   .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
-  .status-bar { display: none; }
+  .status-bar, .credit { display: none; }
+  .byline { display: block; }
   #app { padding-top: env(safe-area-inset-top); }
 }
 
@@ -108,6 +124,7 @@ textarea.field { resize: none; min-height: 96px; font-size: 16px; line-height: 2
 .dialog h3 { margin: 0 0 10px; font-size: 18px; font-weight: 600; text-align: center; }
 .dialog h3:has(+ p) { margin-bottom: 0; }
 .dialog p { margin: 0 0 10px; font-size: 15px; line-height: 22px; color: var(--ink-2); text-align: center; }
+.dialog .byline { margin: 10px 0 6px; }
 .toast { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--action); color: #fff; padding: 10px 16px; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; z-index: 50; box-shadow: var(--shadow-2); animation: toast 2.6s var(--ease) forwards; white-space: nowrap; }
 @keyframes toast { 0% { opacity: 0; } 10%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -116,8 +133,14 @@ textarea.field { resize: none; min-height: 96px; font-size: 16px; line-height: 2
 .onboard .hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-top: 18px; }
 .onboard h2 { font-size: 32px; line-height: 32px; font-weight: 600; margin: 18px 0 8px; }
 .onboard p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 24px; letter-spacing: .033em; }
+.onboard .byline { margin-top: 12px; }
 .onboard label { font-weight: 600; display: block; margin-bottom: 8px; }
 .onboard form { display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 760px) and (max-height: 720px) {
+  .onboard { padding-top: 16px; padding-bottom: 20px; gap: 12px; }
+  .onboard .hero { margin-top: 4px; }
+  .onboard h2 { margin: 8px 0 4px; }
+}
 
 /* ---------- hand-drawn icons (/icons) ---------- */
 .ico { display: inline-block; width: 1.5em; height: 1.5em; object-fit: contain; vertical-align: -.4em; pointer-events: none; user-select: none; -webkit-user-select: none; }

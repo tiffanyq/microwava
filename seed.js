@@ -1,5 +1,3 @@
-// A few example microwavers so the feed is never empty on first launch.
-
 // The most recent time it was `hour:minute` in `timeZone`, `daysBack` days earlier still.
 // Posts show their time in the poster's time zone, so this keeps "Lunch Pizza" at lunchtime.
 function localTime(timeZone, hour, minute, daysBack = 0) {
